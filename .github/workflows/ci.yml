@@ -50,6 +50,17 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install "ansible-core>=2.18,<2.19" molecule "molecule-plugins[docker]" ansible-lint
+      - name: "Install Ansible collections for Molecule (retry on Galaxy outage)"
+        run: |
+          for i in 1 2 3 4 5; do
+            if ansible-galaxy collection install "community.docker:>=3.10.2"; then
+              exit 0
+            fi
+            echo "ansible-galaxy install attempt $i failed, retrying..." >&2
+            sleep 15
+          done
+          echo "ansible-galaxy install failed after 5 attempts" >&2
+          exit 1
       - name: "Molecule test"
         run: "molecule test -s ${{ matrix.scenario }}"
         env:

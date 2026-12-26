@@ -16,19 +16,9 @@
         - {key: "timeout", value: "60"}
         - {key: "fastestmirror", value: "True"}
 
-    - name: "Install the Remi release package"
-      ansible.builtin.dnf:
-        name: "https://rpms.remirepo.net/enterprise/remi-release-9.rpm"
-        state: "present"
-        disable_gpg_check: true
-      register: "remi_release_install"
-      retries: 5
-      delay: 20
-      until: "remi_release_install is succeeded"
-    # The 2026-10-21 PHP emergency release (PHP2Shell) overloaded the Remi
-    # primary; fastestmirror uses the mirrorlist instead. Refresh once, with
-    # retries, before the module commands.
-    - name: "Refresh dnf metadata"
+    # Refresh metadata before any dnf transaction so a broken mirror (e.g.
+    # EPEL) is surfaced/retried here instead of failing a package install.
+    - name: "Refresh dnf metadata (best-effort; installs below have retries)"
       ansible.builtin.command:
         cmd: "dnf -y --setopt=fastestmirror=True makecache --refresh"
       register: "dnf_makecache"
@@ -36,6 +26,18 @@
       retries: 4
       delay: 30
       until: "dnf_makecache.rc == 0"
+      failed_when: false
+
+    - name: "Install the Remi release package"
+      ansible.builtin.dnf:
+        name: "https://rpms.remirepo.net/enterprise/remi-release-9.rpm"
+        state: "present"
+        disable_gpg_check: true
+        disablerepo: "epel"
+      register: "remi_release_install"
+      retries: 5
+      delay: 20
+      until: "remi_release_install is succeeded"
 
     - name: "Reset the php module"
       ansible.builtin.command:
