@@ -64,8 +64,13 @@ jobs:
               delay=120
             fi
           done
-          echo "Galaxy unavailable; falling back to GitHub source..." >&2
-          ansible-galaxy collection install "git+https://github.com/ansible-collections/community.docker.git,main"
+          echo "Galaxy unavailable; falling back to GitHub release artifact..." >&2
+          tmpdir="$(mktemp -d)"
+          tag="$(curl -fsSL https://api.github.com/repos/ansible-collections/community.docker/releases/latest | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')"
+          ver="${tag#v}"
+          curl -fsSL -o "${tmpdir}/community-docker-${ver}.tar.gz"             "https://github.com/ansible-collections/community.docker/releases/download/${tag}/community-docker-${ver}.tar.gz"
+          mkdir -p "${HOME}/.ansible/collections/ansible_collections/community/docker"
+          tar -xzf "${tmpdir}/community-docker-${ver}.tar.gz" -C "${HOME}/.ansible/collections/ansible_collections/community/docker" --strip-components=1
       - name: "Molecule test"
         run: "molecule test -s ${{ matrix.scenario }}"
         env:
