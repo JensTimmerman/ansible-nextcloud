@@ -52,15 +52,20 @@ jobs:
           pip install "ansible-core>=2.18,<2.19" molecule "molecule-plugins[docker]" ansible-lint
       - name: "Install Ansible collections for Molecule (retry on Galaxy outage)"
         run: |
-          for i in 1 2 3 4 5; do
+          delay=15
+          for i in 1 2 3 4 5 6; do
             if ansible-galaxy collection install "community.docker:>=3.10.2"; then
               exit 0
             fi
-            echo "ansible-galaxy install attempt $i failed, retrying..." >&2
-            sleep 15
+            echo "ansible-galaxy install attempt $i failed, retrying in ${delay}s..." >&2
+            sleep "$delay"
+            delay=$((delay * 2))
+            if [ "$delay" -gt 120 ]; then
+              delay=120
+            fi
           done
-          echo "ansible-galaxy install failed after 5 attempts" >&2
-          exit 1
+          echo "Galaxy unavailable; falling back to GitHub source..." >&2
+          ansible-galaxy collection install "git+https://github.com/ansible-collections/community.docker.git,main"
       - name: "Molecule test"
         run: "molecule test -s ${{ matrix.scenario }}"
         env:
